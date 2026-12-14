@@ -16,7 +16,7 @@ partial class BusinessFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214182635_InitialCreate";
+    public override string LastMigrationId => "20261214184827_AddTenantAndCustomerOwnership";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -46,11 +46,52 @@ partial class BusinessFlowDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)");
 
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uuid");
+
                 b.HasKey("Id");
 
-                b.HasIndex("Email");
+                b.HasIndex("TenantId", "Email");
 
                 b.ToTable("customers");
+            });
+
+        modelBuilder.Entity("BusinessFlow.Domain.Entities.Tenant", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<string>("Slug")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Slug")
+                    .IsUnique();
+
+                b.ToTable("tenants");
+            });
+
+        modelBuilder.Entity("BusinessFlow.Domain.Entities.Customer", b =>
+            {
+                b.HasOne("BusinessFlow.Domain.Entities.Tenant", "Tenant")
+                    .WithMany()
+                    .HasForeignKey("TenantId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Tenant");
             });
 #pragma warning restore 612, 618
     }
