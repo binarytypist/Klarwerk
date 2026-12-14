@@ -1,4 +1,5 @@
 
+using BusinessFlow.Application.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Configuration;
@@ -35,6 +36,13 @@ public class BusinessFlowDbContextFactory
             .UseNpgsql(connectionString)
             .Options;
 
-        return new BusinessFlowDbContext(options);
+        return new BusinessFlowDbContext(
+            options,
+            new DesignTimeTenantContext());
+    }
+
+    private sealed class DesignTimeTenantContext : ITenantContext
+    {
+        public Guid? TenantId => null;
     }
 }
