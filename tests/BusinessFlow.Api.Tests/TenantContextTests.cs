@@ -12,7 +12,6 @@ public class TenantContextTests
     {
         // Arrange
         var expectedTenantId = Guid.NewGuid();
-
         var context = new DefaultHttpContext();
 
         context.User = new ClaimsPrincipal(
@@ -75,6 +74,24 @@ public class TenantContextTests
         var accessor = new HttpContextAccessor
         {
             HttpContext = context
+        };
+
+        var tenantContext = new TenantContext(accessor);
+
+        // Act
+        var actualTenantId = tenantContext.TenantId;
+
+        // Assert
+        Assert.Null(actualTenantId);
+    }
+
+    [Fact]
+    public void TenantId_ShouldReturnNull_WhenHttpContextIsNull()
+    {
+        // Arrange
+        var accessor = new HttpContextAccessor
+        {
+            HttpContext = null
         };
 
         var tenantContext = new TenantContext(accessor);
