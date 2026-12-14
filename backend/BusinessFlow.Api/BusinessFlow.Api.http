@@ -1,0 +1,11 @@
+@BusinessFlow.Api_HostAddress = http://localhost:5071
+
+GET {{BusinessFlow.Api_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{BusinessFlow.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

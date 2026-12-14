@@ -1,0 +1,212 @@
+
+############################################
+# BUSINESSFLOW - GIT IGNORE
+############################################
+
+############################################
+# .NET / C#
+############################################
+
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+artifacts/
+TestResults/
+*.user
+*.suo
+*.cache
+*.pdb
+*.dll
+*.exe
+*.log
+*.tmp
+*.bak
+
+# NuGet
+*.nupkg
+*.snupkg
+packages/
+**/packages/*
+
+# EF Core temporary files
+*.efpt.dll
+
+############################################
+# VISUAL STUDIO
+############################################
+
+.vs/
+*.rsuser
+*.sln.docstates
+*.userosscache
+*.suo
+*.user
+
+############################################
+# JETBRAINS RIDER
+############################################
+
+.idea/
+*.sln.iml
+.idea_modules/
+
+############################################
+# VS CODE
+############################################
+
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+*.code-workspace
+.history/
+
+############################################
+# ANGULAR / NODE.JS
+############################################
+
+node_modules/
+dist/
+.angular/
+.nx/
+coverage/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+*.tsbuildinfo
+
+# Package manager local cache
+.npm/
+.pnpm-store/
+
+############################################
+# SECRETS AND ENVIRONMENT CONFIGURATION
+############################################
+
+.env
+.env.*
+!.env.example
+
+# Local application settings
+**/appsettings.Development.json
+**/appsettings.Local.json
+**/appsettings.*.local.json
+
+# Certificates and private keys
+*.pfx
+*.p12
+*.key
+*.pem
+
+# Never commit credentials
+secrets/
+.local-secrets/
+
+############################################
+# DATABASE / DOCKER LOCAL DATA
+############################################
+
+# PostgreSQL data directories
+**/postgres-data/
+**/pgdata/
+infrastructure/docker/data/
+
+# SQLite databases
+*.sqlite
+*.sqlite3
+*.db
+
+# Local database backups
+*.bak
+*.dump
+*.backup
+
+############################################
+# LOGS AND TEMPORARY FILES
+############################################
+
+logs/
+*.log
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+############################################
+# TESTING AND CODE COVERAGE
+############################################
+
+TestResults/
+coverage/
+coverage.xml
+coverage.json
+*.coverage
+*.coveragexml
+BenchmarkDotNet.Artifacts/
+
+############################################
+# DOCKER / CONTAINER TOOLS
+############################################
+
+.docker/
+docker-compose.override.yml
+
+############################################
+# TERRAFORM
+############################################
+
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+.terraform.lock.hcl
+
+############################################
+# PYTHON (AI / AUTOMATION TOOLS)
+############################################
+
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+############################################
+# BUILD / PUBLISH OUTPUT
+############################################
+
+publish/
+out/
+build/
+target/
+*.publish.xml
+*.pubxml
+
+############################################
+# OPERATING SYSTEM
+############################################
+
+# Windows
+$RECYCLE.BIN/
+*.stackdump
+
+# macOS
+.AppleDouble
+.LSOverride
+._*
+
+############################################
+# LOCAL HISTORY
+############################################
+
+.localhistory/
+.vshistory/

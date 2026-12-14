@@ -1,0 +1,10 @@
+
+<Solution>
+  <Folder Name="/backend/">
+    <Project Path="backend/BusinessFlow.Api/BusinessFlow.Api.csproj" />
+    <Project Path="backend/BusinessFlow.Application/BusinessFlow.Application.csproj" />
+    <Project Path="backend/BusinessFlow.Domain/BusinessFlow.Domain.csproj" />
+    <Project Path="backend/BusinessFlow.Infrastructure/BusinessFlow.Infrastructure.csproj" />
+    <Project Path="backend/BusinessFlow.Worker/BusinessFlow.Worker.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,26 @@
+
+services:
+  businessflow-postgres:
+    image: postgres:17
+    container_name: businessflow-postgres
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: businessflow
+      POSTGRES_USER: businessflow_user
+      POSTGRES_PASSWORD: ChangeThisLocalPassword123!
+
+    ports:
+      - "5433:5432"
+
+    volumes:
+      - businessflow_postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U businessflow_user -d businessflow"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  businessflow_postgres_data:
