@@ -7,4 +7,7 @@
     <Project Path="backend/BusinessFlow.Infrastructure/BusinessFlow.Infrastructure.csproj" />
     <Project Path="backend/BusinessFlow.Worker/BusinessFlow.Worker.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BusinessFlow.Api.Tests/BusinessFlow.Api.Tests.csproj" />
+  </Folder>
 </Solution>

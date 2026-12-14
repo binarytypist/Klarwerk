@@ -1,12 +1,17 @@
+
+using BusinessFlow.Application.Abstractions;
 using BusinessFlow.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace BusinessFlow.Infrastructure.Persistence;
 
 public class BusinessFlowDbContext(
-    DbContextOptions<BusinessFlowDbContext> options)
+    DbContextOptions<BusinessFlowDbContext> options,
+    ITenantContext tenantContext)
     : DbContext(options)
 {
+    private Guid? CurrentTenantId => tenantContext.TenantId;
+
     public DbSet<Tenant> Tenants => Set<Tenant>();
 
     public DbSet<Customer> Customers => Set<Customer>();
@@ -60,6 +65,10 @@ public class BusinessFlowDbContext(
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasIndex(x => new { x.TenantId, x.Email });
+
+            entity.HasQueryFilter(customer =>
+                CurrentTenantId.HasValue &&
+                customer.TenantId == CurrentTenantId.Value);
         });
     }
 }
