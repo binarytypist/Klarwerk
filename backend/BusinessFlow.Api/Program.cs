@@ -1,12 +1,32 @@
+using BusinessFlow.Api.Services;
+using BusinessFlow.Application.Abstractions;
+using BusinessFlow.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+// Add services.
 builder.Services.AddOpenApi();
+
+// Register HTTP context access.
+builder.Services.AddHttpContextAccessor();
+
+// Register tenant context for each HTTP request.
+builder.Services.AddScoped<ITenantContext, TenantContext>();
+
+// Read the PostgreSQL connection string.
+var connectionString = builder.Configuration
+    .GetConnectionString("BusinessFlowDatabase")
+    ?? throw new InvalidOperationException(
+        "Connection string 'BusinessFlowDatabase' was not found.");
+
+// Register the tenant-aware database context.
+builder.Services.AddDbContext<BusinessFlowDbContext>(options =>
+    options.UseNpgsql(connectionString));
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+// Configure HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -14,28 +34,15 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-var summaries = new[]
+app.MapGet("/health/database", async (
+    BusinessFlowDbContext db,
+    CancellationToken cancellationToken) =>
 {
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
+    var canConnect = await db.Database.CanConnectAsync(cancellationToken);
 
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
+    return canConnect
+        ? Results.Ok(new { status = "Healthy", database = "Connected" })
+        : Results.Problem("Database connection failed.");
+});
 
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
