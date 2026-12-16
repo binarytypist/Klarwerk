@@ -1,6 +1,5 @@
-using BusinessFlow.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
+using BusinessFlow.Application.Abstractions;
+using BusinessFlow.Infrastructure.Repositories;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace BusinessFlow.Infrastructure;
@@ -8,16 +7,9 @@ namespace BusinessFlow.Infrastructure;
 public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(
-        this IServiceCollection services,
-        IConfiguration configuration)
+        this IServiceCollection services)
     {
-        var connectionString =
-            configuration.GetConnectionString("BusinessFlowDatabase")
-            ?? throw new InvalidOperationException(
-                "BusinessFlow database connection string is missing.");
-
-        services.AddDbContext<BusinessFlowDbContext>(options =>
-            options.UseNpgsql(connectionString));
+        services.AddScoped<ICustomerRepository, CustomerRepository>();
 
         return services;
     }

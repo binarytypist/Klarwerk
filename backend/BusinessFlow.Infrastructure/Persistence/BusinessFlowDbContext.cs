@@ -63,8 +63,7 @@ public class BusinessFlowDbContext(
             entity.HasIndex(x => new { x.TenantId, x.Email });
 
             entity.HasQueryFilter(customer =>
-                CurrentTenantId.HasValue &&
-                customer.TenantId == CurrentTenantId.Value);
+                customer.TenantId == CurrentTenantId);
         });
     }
 

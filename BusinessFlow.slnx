@@ -9,6 +9,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/BusinessFlow.Api.Tests/BusinessFlow.Api.Tests.csproj" />
+    <Project Path="tests/BusinessFlow.Application.Tests/BusinessFlow.Application.Tests.csproj" />
     <Project Path="tests/BusinessFlow.Infrastructure.Tests/BusinessFlow.Infrastructure.Tests.csproj" />
   </Folder>
 </Solution>
