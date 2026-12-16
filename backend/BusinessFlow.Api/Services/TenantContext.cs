@@ -1,4 +1,3 @@
-
 using System.Security.Claims;
 using BusinessFlow.Application.Abstractions;
 using Microsoft.AspNetCore.Http;
@@ -16,7 +15,7 @@ public sealed class TenantContext(
             var tenantIdClaim = httpContextAccessor
                 .HttpContext?
                 .User
-                .FindFirstValue("tenant_id");
+                .FindFirstValue(TenantClaimTypes.TenantId);
 
             if (Guid.TryParse(tenantIdClaim, out var tenantId)
                 && tenantId != Guid.Empty)

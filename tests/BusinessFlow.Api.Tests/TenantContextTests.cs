@@ -12,22 +12,8 @@ public class TenantContextTests
     {
         // Arrange
         var expectedTenantId = Guid.NewGuid();
-
-        var context = new DefaultHttpContext();
-
-        context.User = new ClaimsPrincipal(
-            new ClaimsIdentity(
-            [
-                new Claim("tenant_id", expectedTenantId.ToString())
-            ],
-            authenticationType: "Test"));
-
-        var accessor = new HttpContextAccessor
-        {
-            HttpContext = context
-        };
-
-        var tenantContext = new TenantContext(accessor);
+        var tenantContext = CreateTenantContext(
+            expectedTenantId.ToString());
 
         // Act
         var actualTenantId = tenantContext.TenantId;
@@ -40,14 +26,7 @@ public class TenantContextTests
     public void TenantId_ShouldReturnNull_WhenTenantClaimIsMissing()
     {
         // Arrange
-        var context = new DefaultHttpContext();
-
-        var accessor = new HttpContextAccessor
-        {
-            HttpContext = context
-        };
-
-        var tenantContext = new TenantContext(accessor);
+        var tenantContext = CreateTenantContext();
 
         // Act
         var actualTenantId = tenantContext.TenantId;
@@ -60,29 +39,49 @@ public class TenantContextTests
     [InlineData("not-a-guid")]
     [InlineData("00000000-0000-0000-0000-000000000000")]
     public void TenantId_ShouldReturnNull_WhenTenantClaimIsInvalid(
-        string invalidTenantId)
+        string tenantClaimValue)
     {
         // Arrange
-        var context = new DefaultHttpContext();
-
-        context.User = new ClaimsPrincipal(
-            new ClaimsIdentity(
-            [
-                new Claim("tenant_id", invalidTenantId)
-            ],
-            authenticationType: "Test"));
-
-        var accessor = new HttpContextAccessor
-        {
-            HttpContext = context
-        };
-
-        var tenantContext = new TenantContext(accessor);
+        var tenantContext = CreateTenantContext(tenantClaimValue);
 
         // Act
         var actualTenantId = tenantContext.TenantId;
 
         // Assert
         Assert.Null(actualTenantId);
+    }
+
+    [Fact]
+    public void TenantId_ShouldReturnNull_WhenHttpContextIsNull()
+    {
+        // Arrange
+        var tenantContext = new TenantContext(
+            new HttpContextAccessor { HttpContext = null });
+
+        // Act
+        var actualTenantId = tenantContext.TenantId;
+
+        // Assert
+        Assert.Null(actualTenantId);
+    }
+
+    private static TenantContext CreateTenantContext(
+        string? tenantClaimValue = null)
+    {
+        var context = new DefaultHttpContext();
+
+        if (tenantClaimValue is not null)
+        {
+            context.User = new ClaimsPrincipal(
+                new ClaimsIdentity(
+                    [new Claim("tenant_id", tenantClaimValue)],
+                    authenticationType: "Test"));
+        }
+
+        return new TenantContext(
+            new HttpContextAccessor
+            {
+                HttpContext = context
+            });
     }
 }

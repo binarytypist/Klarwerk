@@ -1,5 +1,6 @@
 
 using BusinessFlow.Application.Abstractions;
+using BusinessFlow.Application.Exceptions;
 using BusinessFlow.Domain.Entities;
 using BusinessFlow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -11,49 +12,72 @@ public class CustomerTenantIsolationTests
     [Fact]
     public async Task SaveChangesAsync_ShouldRejectCustomer_WhenTenantContextIsMissing()
     {
-        var tenantId = Guid.NewGuid();
-        await using var dbContext = CreateDbContext(null);
+        await using var db = CreateDbContext(null);
 
-        dbContext.Customers.Add(
-            new Customer(tenantId, "Customer A", "a@example.com"));
+        db.Customers.Add(
+            new Customer(Guid.NewGuid(), "Customer A", "a@example.com"));
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => dbContext.SaveChangesAsync());
-
-        Assert.Contains("tenant context is required", exception.Message);
+        await Assert.ThrowsAsync<TenantViolationException>(
+            () => db.SaveChangesAsync());
     }
 
     [Fact]
     public async Task SaveChangesAsync_ShouldRejectCustomer_WhenTenantDoesNotMatch()
     {
-        var currentTenantId = Guid.NewGuid();
-        var anotherTenantId = Guid.NewGuid();
+        await using var db = CreateDbContext(Guid.NewGuid());
 
-        await using var dbContext = CreateDbContext(currentTenantId);
+        db.Customers.Add(
+            new Customer(Guid.NewGuid(), "Customer B", "b@example.com"));
 
-        dbContext.Customers.Add(
-            new Customer(anotherTenantId, "Customer B", "b@example.com"));
-
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => dbContext.SaveChangesAsync());
-
-        Assert.Contains("another tenant", exception.Message);
+        await Assert.ThrowsAsync<TenantViolationException>(
+            () => db.SaveChangesAsync());
     }
 
     [Fact]
-    public async Task SaveChangesAsync_ShouldAllowCustomer_WhenTenantMatches()
+    public void SaveChanges_ShouldRejectCustomer_WhenTenantDoesNotMatch()
+    {
+        using var db = CreateDbContext(Guid.NewGuid());
+
+        db.Customers.Add(
+            new Customer(Guid.NewGuid(), "Customer B", "b@example.com"));
+
+        Assert.Throws<TenantViolationException>(
+            () => db.SaveChanges());
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_ShouldPersistCustomer_WhenTenantMatches()
     {
         var tenantId = Guid.NewGuid();
-        await using var dbContext = CreateDbContext(tenantId);
+        var databaseName = CreateDatabaseName();
 
-        var customer = new Customer(
-            tenantId, "Customer A", "a@example.com");
+        Guid customerId;
 
-        dbContext.Customers.Add(customer);
+        await using (var db = CreateDbContext(tenantId, databaseName))
+        {
+            var customer = new Customer(
+                tenantId,
+                "Customer A",
+                "a@example.com");
 
-        var result = await dbContext.SaveChangesAsync();
+            db.Customers.Add(customer);
 
-        Assert.Equal(1, result);
+            var result = await db.SaveChangesAsync();
+
+            Assert.Equal(1, result);
+            customerId = customer.Id;
+        }
+
+        await using var verificationDb =
+            CreateDbContext(tenantId, databaseName);
+
+        var persistedCustomer = await verificationDb.Customers
+            .AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Id == customerId);
+
+        Assert.NotNull(persistedCustomer);
+        Assert.Equal("Customer A", persistedCustomer.Name);
+        Assert.Equal("a@example.com", persistedCustomer.Email);
     }
 
     [Fact]
@@ -61,19 +85,44 @@ public class CustomerTenantIsolationTests
     {
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
+        var databaseName = CreateDatabaseName();
 
-        await using var dbContext = CreateDbContext(tenantB);
+        var customerId = await SeedCustomerAsync(tenantA, databaseName);
 
-        var customer = new Customer(
-            tenantA, "Customer A", "a@example.com");
+        await using var db = CreateDbContext(tenantB, databaseName);
 
-        dbContext.Customers.Attach(customer);
-        dbContext.Entry(customer).State = EntityState.Modified;
+        var customer = await db.Customers
+            .IgnoreQueryFilters()
+            .SingleAsync(x => x.Id == customerId);
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => dbContext.SaveChangesAsync());
+        db.Entry(customer).State = EntityState.Modified;
 
-        Assert.Contains("another tenant", exception.Message);
+        await Assert.ThrowsAsync<TenantViolationException>(
+            () => db.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_ShouldRejectTenantOwnershipChange()
+    {
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+        var databaseName = CreateDatabaseName();
+
+        var customerId = await SeedCustomerAsync(tenantA, databaseName);
+
+        await using var db = CreateDbContext(tenantA, databaseName);
+
+        var customer = await db.Customers
+            .SingleAsync(x => x.Id == customerId);
+
+        db.Entry(customer)
+            .Property(x => x.TenantId)
+            .CurrentValue = tenantB;
+
+        var exception = await Assert.ThrowsAsync<TenantViolationException>(
+            () => db.SaveChangesAsync());
+
+        Assert.Contains("tenant", exception.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -81,66 +130,142 @@ public class CustomerTenantIsolationTests
     {
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
+        var databaseName = CreateDatabaseName();
 
-        await using var dbContext = CreateDbContext(tenantB);
+        var customerId = await SeedCustomerAsync(tenantA, databaseName);
 
-        var customer = new Customer(
-            tenantA, "Customer A", "a@example.com");
+        await using var db = CreateDbContext(tenantB, databaseName);
 
-        dbContext.Customers.Attach(customer);
-        dbContext.Entry(customer).State = EntityState.Deleted;
+        var customer = await db.Customers
+            .IgnoreQueryFilters()
+            .SingleAsync(x => x.Id == customerId);
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => dbContext.SaveChangesAsync());
+        db.Customers.Remove(customer);
 
-        Assert.Contains("another tenant", exception.Message);
+        await Assert.ThrowsAsync<TenantViolationException>(
+            () => db.SaveChangesAsync());
     }
 
     [Fact]
-    public async Task Customers_ShouldOnlyReturnCustomersBelongingToCurrentTenant()
+    public async Task Query_ShouldReturnNothing_WhenTenantContextIsMissing()
     {
-        // Arrange: two tenants share the same database.
+        var tenantId = Guid.NewGuid();
+        var databaseName = CreateDatabaseName();
+
+        await SeedCustomerAsync(tenantId, databaseName);
+
+        await using var db = CreateDbContext(null, databaseName);
+
+        var customers = await db.Customers
+            .AsNoTracking()
+            .ToListAsync();
+
+        Assert.Empty(customers);
+    }
+
+    [Fact]
+    public async Task Query_ShouldNotFindCustomer_WhenCustomerBelongsToAnotherTenant()
+    {
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
-        var databaseName = Guid.NewGuid().ToString();
+        var databaseName = CreateDatabaseName();
 
-        await using (var tenantADb = CreateDbContext(tenantA, databaseName))
+        var customerId = await SeedCustomerAsync(tenantA, databaseName);
+
+        await using var db = CreateDbContext(tenantB, databaseName);
+
+        var customer = await db.Customers
+            .FirstOrDefaultAsync(x => x.Id == customerId);
+
+        Assert.Null(customer);
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_ShouldRejectEntireBatch_WhenOneCustomerBelongsToAnotherTenant()
+    {
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+        var databaseName = CreateDatabaseName();
+
+        await using (var db = CreateDbContext(tenantA, databaseName))
         {
-            tenantADb.Customers.Add(
-                new Customer(tenantA, "Customer A", "a@example.com"));
+            db.Customers.Add(
+                new Customer(tenantA, "Valid Customer", "valid@example.com"));
 
-            await tenantADb.SaveChangesAsync();
+            db.Customers.Add(
+                new Customer(tenantB, "Invalid Customer", "invalid@example.com"));
+
+            await Assert.ThrowsAsync<TenantViolationException>(
+                () => db.SaveChangesAsync());
         }
 
-        await using (var tenantBDb = CreateDbContext(tenantB, databaseName))
-        {
-            tenantBDb.Customers.Add(
-                new Customer(tenantB, "Customer B", "b@example.com"));
+        await using var verificationDb =
+            CreateDbContext(tenantA, databaseName);
 
-            await tenantBDb.SaveChangesAsync();
-        }
-
-        // Act: each tenant queries the same database.
-        await using var tenantAQuery = CreateDbContext(tenantA, databaseName);
-        await using var tenantBQuery = CreateDbContext(tenantB, databaseName);
-
-        var customersForA = await tenantAQuery.Customers
+        var customers = await verificationDb.Customers
             .AsNoTracking()
             .ToListAsync();
 
-        var customersForB = await tenantBQuery.Customers
+        Assert.Empty(customers);
+    }
+
+    [Fact]
+    public async Task Query_ShouldOnlyReturnCustomersBelongingToCurrentTenant()
+    {
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+        var databaseName = CreateDatabaseName();
+
+        await SeedCustomerAsync(tenantA, databaseName);
+        await SeedCustomerAsync(tenantB, databaseName);
+
+        await using var db = CreateDbContext(tenantA, databaseName);
+
+        var customers = await db.Customers
             .AsNoTracking()
             .ToListAsync();
 
-        // Assert: each tenant sees only its own customer.
-        var customerA = Assert.Single(customersForA);
-        var customerB = Assert.Single(customersForB);
+        var customer = Assert.Single(customers);
 
-        Assert.Equal("Customer A", customerA.Name);
-        Assert.Equal(tenantA, customerA.TenantId);
+        Assert.Equal(tenantA, customer.TenantId);
+    }
 
-        Assert.Equal("Customer B", customerB.Name);
-        Assert.Equal(tenantB, customerB.TenantId);
+    [Fact]
+    public void Model_ShouldApplyQueryFilter_ToEveryTenantOwnedRootEntity()
+    {
+        using var db = CreateDbContext(Guid.NewGuid());
+
+        var tenantOwnedRootEntities = db.Model
+            .GetEntityTypes()
+            .Where(entityType =>
+                entityType.BaseType is null &&
+                entityType.FindProperty(nameof(Customer.TenantId)) is not null)
+            .ToList();
+
+        Assert.NotEmpty(tenantOwnedRootEntities);
+
+        Assert.All(
+            tenantOwnedRootEntities,
+            entityType =>
+                Assert.NotEmpty(entityType.GetDeclaredQueryFilters()));
+    }
+
+    private static async Task<Guid> SeedCustomerAsync(
+        Guid tenantId,
+        string databaseName)
+    {
+        await using var db = CreateDbContext(tenantId, databaseName);
+
+        var customer = new Customer(
+            tenantId,
+            $"Customer {Guid.NewGuid():N}",
+            $"{Guid.NewGuid():N}@example.com");
+
+        db.Customers.Add(customer);
+
+        await db.SaveChangesAsync();
+
+        return customer.Id;
     }
 
     private static BusinessFlowDbContext CreateDbContext(
@@ -148,7 +273,7 @@ public class CustomerTenantIsolationTests
         string? databaseName = null)
     {
         var options = new DbContextOptionsBuilder<BusinessFlowDbContext>()
-            .UseInMemoryDatabase(databaseName ?? Guid.NewGuid().ToString())
+            .UseInMemoryDatabase(databaseName ?? CreateDatabaseName())
             .Options;
 
         return new BusinessFlowDbContext(
@@ -156,8 +281,14 @@ public class CustomerTenantIsolationTests
             new TestTenantContext(tenantId));
     }
 
-    private sealed class TestTenantContext(Guid? tenantId) : ITenantContext
+    private static string CreateDatabaseName()
     {
-        public Guid? TenantId => tenantId;
+        return Guid.NewGuid().ToString();
+    }
+
+    private sealed class TestTenantContext(Guid? tenantId)
+        : ITenantContext
+    {
+        public Guid? TenantId { get; } = tenantId;
     }
 }
