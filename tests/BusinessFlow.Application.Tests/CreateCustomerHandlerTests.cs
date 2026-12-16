@@ -12,12 +12,7 @@ public class CreateCustomerHandlerTests
     {
         // Arrange
         var tenantId = Guid.NewGuid();
-        var tenantContext = new FakeTenantContext(tenantId);
-        var repository = new FakeCustomerRepository();
-
-        var handler = new CreateCustomerHandler(
-            repository,
-            tenantContext);
+        var (handler, repository) = CreateHandler(tenantId);
 
         var command = new CreateCustomerCommand(
             "Acme GmbH",
@@ -38,15 +33,29 @@ public class CreateCustomerHandlerTests
     }
 
     [Fact]
+    public async Task HandleAsync_ShouldNormalizeEmail_WhenCreatingCustomer()
+    {
+        // Arrange
+        var (handler, repository) = CreateHandler(Guid.NewGuid());
+
+        var command = new CreateCustomerCommand(
+            "Acme GmbH",
+            "  CONTACT@ACME.DE  ");
+
+        // Act
+        await handler.HandleAsync(command);
+
+        // Assert
+        var customer = Assert.Single(repository.Customers);
+
+        Assert.Equal("contact@acme.de", customer.Email);
+    }
+
+    [Fact]
     public async Task HandleAsync_ShouldRejectCreation_WhenTenantContextIsMissing()
     {
         // Arrange
-        var tenantContext = new FakeTenantContext(null);
-        var repository = new FakeCustomerRepository();
-
-        var handler = new CreateCustomerHandler(
-            repository,
-            tenantContext);
+        var (handler, repository) = CreateHandler(null);
 
         var command = new CreateCustomerCommand(
             "Acme GmbH",
@@ -69,48 +78,143 @@ public class CreateCustomerHandlerTests
     public async Task HandleAsync_ShouldRejectCreation_WhenTenantIdIsEmpty()
     {
         // Arrange
-        var tenantContext = new FakeTenantContext(Guid.Empty);
-        var repository = new FakeCustomerRepository();
-
-        var handler = new CreateCustomerHandler(
-            repository,
-            tenantContext);
+        var (handler, repository) = CreateHandler(Guid.Empty);
 
         var command = new CreateCustomerCommand(
             "Acme GmbH",
             "contact@acme.de");
 
         // Act
-        await Assert.ThrowsAsync<InvalidOperationException>(
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => handler.HandleAsync(command));
 
         // Assert
+        Assert.Equal(
+            "A valid tenant context is required to create a customer.",
+            exception.Message);
+
+        Assert.Empty(repository.Customers);
+        Assert.Equal(0, repository.SaveChangesCallCount);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("   ")]
+    [InlineData(null)]
+    public async Task HandleAsync_ShouldRejectInvalidName(string? name)
+    {
+        // Arrange
+        var (handler, repository) = CreateHandler(Guid.NewGuid());
+
+        var command = new CreateCustomerCommand(
+            name!,
+            "contact@acme.de");
+
+        // Act
+        var exception = await Assert.ThrowsAsync<ArgumentException>(
+            () => handler.HandleAsync(command));
+
+        // Assert
+        Assert.Equal("name", exception.ParamName);
         Assert.Empty(repository.Customers);
         Assert.Equal(0, repository.SaveChangesCallCount);
     }
 
     [Fact]
-    public async Task HandleAsync_ShouldRejectInvalidCustomerData()
+    public async Task HandleAsync_ShouldRejectNameExceedingMaximumLength()
     {
         // Arrange
-        var tenantContext = new FakeTenantContext(Guid.NewGuid());
+        var (handler, repository) = CreateHandler(Guid.NewGuid());
+
+        var command = new CreateCustomerCommand(
+            new string('A', 201),
+            "contact@acme.de");
+
+        // Act
+        var exception = await Assert.ThrowsAsync<ArgumentException>(
+            () => handler.HandleAsync(command));
+
+        // Assert
+        Assert.Equal("name", exception.ParamName);
+        Assert.Empty(repository.Customers);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("   ")]
+    [InlineData(null)]
+    public async Task HandleAsync_ShouldRejectInvalidEmail(string? email)
+    {
+        // Arrange
+        var (handler, repository) = CreateHandler(Guid.NewGuid());
+
+        var command = new CreateCustomerCommand(
+            "Acme GmbH",
+            email!);
+
+        // Act
+        var exception = await Assert.ThrowsAsync<ArgumentException>(
+            () => handler.HandleAsync(command));
+
+        // Assert
+        Assert.Equal("email", exception.ParamName);
+        Assert.Empty(repository.Customers);
+        Assert.Equal(0, repository.SaveChangesCallCount);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ShouldRejectEmailExceedingMaximumLength()
+    {
+        // Arrange
+        var (handler, repository) = CreateHandler(Guid.NewGuid());
+
+        var command = new CreateCustomerCommand(
+            "Acme GmbH",
+            new string('a', 321));
+
+        // Act
+        var exception = await Assert.ThrowsAsync<ArgumentException>(
+            () => handler.HandleAsync(command));
+
+        // Assert
+        Assert.Equal("email", exception.ParamName);
+        Assert.Empty(repository.Customers);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ShouldPassCancellationTokenToRepository()
+    {
+        // Arrange
+        var (handler, repository) = CreateHandler(Guid.NewGuid());
+        using var cancellationTokenSource = new CancellationTokenSource();
+        var cancellationToken = cancellationTokenSource.Token;
+
+        var command = new CreateCustomerCommand(
+            "Acme GmbH",
+            "contact@acme.de");
+
+        // Act
+        await handler.HandleAsync(command, cancellationToken);
+
+        // Assert
+        Assert.Equal(cancellationToken, repository.AddCancellationToken);
+        Assert.Equal(cancellationToken, repository.SaveCancellationToken);
+    }
+
+    private static (
+        CreateCustomerHandler Handler,
+        FakeCustomerRepository Repository)
+        CreateHandler(Guid? tenantId)
+    {
         var repository = new FakeCustomerRepository();
 
         var handler = new CreateCustomerHandler(
             repository,
-            tenantContext);
+            new FakeTenantContext(tenantId));
 
-        var command = new CreateCustomerCommand(
-            "",
-            "contact@acme.de");
-
-        // Act
-        await Assert.ThrowsAsync<ArgumentException>(
-            () => handler.HandleAsync(command));
-
-        // Assert
-        Assert.Empty(repository.Customers);
-        Assert.Equal(0, repository.SaveChangesCallCount);
+        return (handler, repository);
     }
 
     private sealed class FakeTenantContext(Guid? tenantId)
@@ -119,18 +223,23 @@ public class CreateCustomerHandlerTests
         public Guid? TenantId { get; } = tenantId;
     }
 
-    private sealed class FakeCustomerRepository
-        : ICustomerRepository
+    private sealed class FakeCustomerRepository : ICustomerRepository
     {
         public List<Customer> Customers { get; } = [];
 
         public int SaveChangesCallCount { get; private set; }
 
+        public CancellationToken AddCancellationToken { get; private set; }
+
+        public CancellationToken SaveCancellationToken { get; private set; }
+
         public Task AddAsync(
             Customer customer,
             CancellationToken cancellationToken = default)
         {
+            AddCancellationToken = cancellationToken;
             Customers.Add(customer);
+
             return Task.CompletedTask;
         }
 
@@ -157,7 +266,9 @@ public class CreateCustomerHandlerTests
         public Task SaveChangesAsync(
             CancellationToken cancellationToken = default)
         {
+            SaveCancellationToken = cancellationToken;
             SaveChangesCallCount++;
+
             return Task.CompletedTask;
         }
     }

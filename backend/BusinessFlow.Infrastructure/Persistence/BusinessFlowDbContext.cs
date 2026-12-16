@@ -60,7 +60,8 @@ public class BusinessFlowDbContext(
                 .IsRequired()
                 .OnDelete(DeleteBehavior.Restrict);
 
-            entity.HasIndex(x => new { x.TenantId, x.Email });
+               entity.HasIndex(x => new { x.TenantId, x.Email })
+               .IsUnique();
 
             entity.HasQueryFilter(customer =>
                 customer.TenantId == CurrentTenantId);

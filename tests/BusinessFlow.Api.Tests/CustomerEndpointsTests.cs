@@ -13,12 +13,14 @@ public class CustomerEndpointsTests
     public async Task CreateCustomer_ShouldReturnCreated_AndCustomerShouldBeRetrievable()
     {
         // Arrange
-        var tenantId = Guid.NewGuid();
+        var tenant = new Tenant(
+            "Integration Test Tenant",
+            $"integration-{Guid.NewGuid():N}");
 
-        using var factory = new CustomWebApplicationFactory(tenantId);
+        using var factory = new CustomWebApplicationFactory(tenant.Id);
         using var client = factory.CreateClient();
 
-        await SeedTenantAsync(factory, tenantId);
+        await SeedTenantAsync(factory, tenant);
 
         var command = new
         {
@@ -66,9 +68,7 @@ public class CustomerEndpointsTests
             command);
 
         // Assert
-        Assert.Equal(
-            HttpStatusCode.Forbidden,
-            response.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     [Fact]
@@ -83,19 +83,21 @@ public class CustomerEndpointsTests
             "/api/customers?page=1&pageSize=10");
 
         // Assert
-        Assert.Equal(
-            HttpStatusCode.Forbidden,
-            response.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     [Fact]
     public async Task CreateCustomer_ShouldReturnBadRequest_WhenCustomerDataIsInvalid()
     {
         // Arrange
-        var tenantId = Guid.NewGuid();
+        var tenant = new Tenant(
+            "Integration Test Tenant",
+            $"integration-{Guid.NewGuid():N}");
 
-        using var factory = new CustomWebApplicationFactory(tenantId);
+        using var factory = new CustomWebApplicationFactory(tenant.Id);
         using var client = factory.CreateClient();
+
+        await SeedTenantAsync(factory, tenant);
 
         var command = new
         {
@@ -109,22 +111,19 @@ public class CustomerEndpointsTests
             command);
 
         // Assert
-        Assert.Equal(
-            HttpStatusCode.BadRequest,
-            response.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     private static async Task SeedTenantAsync(
         CustomWebApplicationFactory factory,
-        Guid tenantId)
+        Tenant tenant)
     {
         using var scope = factory.Services.CreateScope();
 
         var dbContext = scope.ServiceProvider
             .GetRequiredService<BusinessFlowDbContext>();
 
-        dbContext.Tenants.Add(
-            new Tenant("Integration Test Tenant", "integration-test"));
+        dbContext.Tenants.Add(tenant);
 
         await dbContext.SaveChangesAsync();
     }

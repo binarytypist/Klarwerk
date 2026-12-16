@@ -24,18 +24,48 @@ public class Customer
         string email)
     {
         if (tenantId == Guid.Empty)
-            throw new ArgumentException("Tenant ID is required.", nameof(tenantId));
+        {
+            throw new ArgumentException(
+                "Tenant ID is required.",
+                nameof(tenantId));
+        }
 
         if (string.IsNullOrWhiteSpace(name))
-            throw new ArgumentException("Customer name is required.", nameof(name));
+        {
+            throw new ArgumentException(
+                "Customer name is required.",
+                nameof(name));
+        }
+
+        var normalizedName = name.Trim();
+
+        if (normalizedName.Length > 200)
+        {
+            throw new ArgumentException(
+                "Customer name cannot exceed 200 characters.",
+                nameof(name));
+        }
 
         if (string.IsNullOrWhiteSpace(email))
-            throw new ArgumentException("Customer email is required.", nameof(email));
+        {
+            throw new ArgumentException(
+                "Customer email is required.",
+                nameof(email));
+        }
+
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+
+        if (normalizedEmail.Length > 320)
+        {
+            throw new ArgumentException(
+                "Customer email cannot exceed 320 characters.",
+                nameof(email));
+        }
 
         Id = Guid.NewGuid();
         TenantId = tenantId;
-        Name = name.Trim();
-        Email = email.Trim();
+        Name = normalizedName;
+        Email = normalizedEmail;
         CreatedAtUtc = DateTime.UtcNow;
     }
 }
