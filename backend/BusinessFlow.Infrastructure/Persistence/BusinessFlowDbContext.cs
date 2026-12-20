@@ -60,11 +60,11 @@ public class BusinessFlowDbContext(
                 .IsRequired()
                 .OnDelete(DeleteBehavior.Restrict);
 
-            entity.HasIndex(x => new { x.TenantId, x.Email });
+               entity.HasIndex(x => new { x.TenantId, x.Email })
+               .IsUnique();
 
             entity.HasQueryFilter(customer =>
-                CurrentTenantId.HasValue &&
-                customer.TenantId == CurrentTenantId.Value);
+                customer.TenantId == CurrentTenantId);
         });
     }
 
