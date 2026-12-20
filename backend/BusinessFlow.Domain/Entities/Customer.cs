@@ -1,3 +1,4 @@
+
 namespace BusinessFlow.Domain.Entities;
 
 public class Customer
@@ -30,6 +31,17 @@ public class Customer
                 nameof(tenantId));
         }
 
+        Id = Guid.NewGuid();
+        TenantId = tenantId;
+        CreatedAtUtc = DateTime.UtcNow;
+
+        Update(name, email);
+    }
+
+    public void Update(
+        string name,
+        string email)
+    {
         if (string.IsNullOrWhiteSpace(name))
         {
             throw new ArgumentException(
@@ -62,10 +74,7 @@ public class Customer
                 nameof(email));
         }
 
-        Id = Guid.NewGuid();
-        TenantId = tenantId;
         Name = normalizedName;
         Email = normalizedEmail;
-        CreatedAtUtc = DateTime.UtcNow;
     }
 }

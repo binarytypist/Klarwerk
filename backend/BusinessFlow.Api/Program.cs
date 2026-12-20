@@ -112,6 +112,56 @@ app.MapPost("/api/customers", async (
     }
 });
 
+
+// --------------------------------------------------
+// Update customer endpoint
+// PUT /api/customers/{id}
+// --------------------------------------------------
+
+app.MapPut("/api/customers/{id:guid}", async (
+    Guid id,
+    UpdateCustomerCommand command,
+    UpdateCustomerHandler handler,
+    CancellationToken cancellationToken) =>
+{
+    if (id != command.CustomerId)
+    {
+        return Results.BadRequest(new
+        {
+            message = "Route customer ID does not match request customer ID."
+        });
+    }
+
+    try
+    {
+        await handler.HandleAsync(
+            command,
+            cancellationToken);
+
+        return Results.NoContent();
+    }
+    catch (KeyNotFoundException)
+    {
+        return Results.NotFound(new
+        {
+            message = "Customer was not found."
+        });
+    }
+    catch (InvalidOperationException exception)
+    {
+        return Results.Problem(
+            title: "Customer update failed",
+            detail: exception.Message,
+            statusCode: StatusCodes.Status403Forbidden);
+    }
+    catch (ArgumentException exception)
+    {
+        return Results.BadRequest(new
+        {
+            message = exception.Message
+        });
+    }
+});
 // --------------------------------------------------
 // List customers endpoint
 // GET /api/customers?page=1&pageSize=10
