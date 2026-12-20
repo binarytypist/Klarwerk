@@ -7,6 +7,7 @@ using BusinessFlow.Infrastructure;
 using BusinessFlow.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -46,6 +47,13 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+
+    app.MapScalarApiReference(options =>
+    {
+        options
+            .WithTitle("BusinessFlow API")
+            .WithOpenApiRoutePattern("/openapi/v1.json");
+    });
 }
 
 app.UseHttpsRedirection();
