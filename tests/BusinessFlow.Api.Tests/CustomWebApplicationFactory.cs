@@ -1,4 +1,3 @@
-
 using BusinessFlow.Application.Abstractions;
 using BusinessFlow.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
@@ -15,6 +14,17 @@ public sealed class CustomWebApplicationFactory(Guid? tenantId)
 {
     private readonly string _databaseName =
         $"BusinessFlowTests_{Guid.NewGuid():N}";
+
+    internal BusinessFlowDbContext CreateDbContextForTenant(Guid? id)
+    {
+        var options = new DbContextOptionsBuilder<BusinessFlowDbContext>()
+            .UseInMemoryDatabase(_databaseName)
+            .Options;
+
+        return new BusinessFlowDbContext(
+            options,
+            new TestTenantContext(id));
+    }
 
     protected override void ConfigureWebHost(
         IWebHostBuilder builder)

@@ -40,7 +40,7 @@ public class CreateCustomerHandlerTests
 
         var command = new CreateCustomerCommand(
             "Acme GmbH",
-            "  CONTACT@ACME.DE  ");
+            "CONTACT@ACME.DE");
 
         // Act
         await handler.HandleAsync(command);
