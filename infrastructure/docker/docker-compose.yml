@@ -22,5 +22,26 @@ services:
       timeout: 5s
       retries: 5
 
+  businessflow-keycloak:
+    image: quay.io/keycloak/keycloak:26.8.3
+    container_name: businessflow-keycloak
+    restart: unless-stopped
+    command: start-dev
+
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD}
+      KC_RUN_IN_CONTAINER: "true"
+
+    ports:
+      - "127.0.0.1:8080:8080"
+
+    volumes:
+      # The realm JSON is imported only on first boot with an empty
+      # data volume. To re-import after changes, delete the volume.
+      - businessflow_keycloak_data:/opt/keycloak/data
+      - ../keycloak/businessflow-realm.json:/opt/keycloak/data/import/businessflow-realm.json:ro
+
 volumes:
   businessflow_postgres_data:
+  businessflow_keycloak_data:

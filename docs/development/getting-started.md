@@ -498,6 +498,52 @@ docker compose -f infrastructure/docker/docker-compose.yml up -d
 
 
 
+\## 13. Keycloak and Scalar (Local Development)
+
+
+
+The same Docker Compose file also starts Keycloak on `http://localhost:8080`.
+
+
+
+Set the bootstrap admin password before starting the containers:
+
+
+
+```powershell
+
+$env:KEYCLOAK_ADMIN_PASSWORD="YOUR_LOCAL_ADMIN_PASSWORD"
+
+```
+
+
+
+The realm is imported from `infrastructure/keycloak/businessflow-realm.json` on first boot only. After the first import, set user passwords in the Keycloak Admin Console. Never commit passwords.
+
+
+
+The API requires a Keycloak section in `appsettings.Development.json`:
+
+
+
+```json
+
+{
+  "Keycloak": {
+    "Authority": "http://localhost:8080/realms/businessflow",
+    "Audience": "businessflow-api",
+    "RequireHttpsMetadata": false
+  }
+}
+
+```
+
+
+
+Scalar API documentation runs at `http://localhost:5071/scalar/v1`. Sign in with the `businessflow-test` user.
+
+
+
 \*\*Document status:\*\* Initial developer setup documentation.
 
 

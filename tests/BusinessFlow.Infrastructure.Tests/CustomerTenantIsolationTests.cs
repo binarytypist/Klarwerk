@@ -17,7 +17,7 @@ public class CustomerTenantIsolationTests
         dbContext.Customers.Add(
             new Customer(tenantId, "Customer A", "a@example.com"));
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+        var exception = await Assert.ThrowsAsync<TenantAuthorizationException>(
             () => dbContext.SaveChangesAsync());
 
         Assert.Contains("tenant context is required", exception.Message);
@@ -34,7 +34,7 @@ public class CustomerTenantIsolationTests
         dbContext.Customers.Add(
             new Customer(anotherTenantId, "Customer B", "b@example.com"));
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+        var exception = await Assert.ThrowsAsync<TenantAuthorizationException>(
             () => dbContext.SaveChangesAsync());
 
         Assert.Contains("another tenant", exception.Message);
@@ -70,7 +70,7 @@ public class CustomerTenantIsolationTests
         dbContext.Customers.Attach(customer);
         dbContext.Entry(customer).State = EntityState.Modified;
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+        var exception = await Assert.ThrowsAsync<TenantAuthorizationException>(
             () => dbContext.SaveChangesAsync());
 
         Assert.Contains("another tenant", exception.Message);
@@ -90,7 +90,7 @@ public class CustomerTenantIsolationTests
         dbContext.Customers.Attach(customer);
         dbContext.Entry(customer).State = EntityState.Deleted;
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+        var exception = await Assert.ThrowsAsync<TenantAuthorizationException>(
             () => dbContext.SaveChangesAsync());
 
         Assert.Contains("another tenant", exception.Message);

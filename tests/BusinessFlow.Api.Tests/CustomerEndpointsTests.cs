@@ -342,6 +342,57 @@ public class CustomerEndpointsTests
         Assert.Equal("customer@tenant-a.de", unchangedCustomer.Email);
     }
 
+    [Fact]
+    public async Task GetCustomers_ShouldReturnOnlyCurrentTenantCustomers()
+    {
+        // Arrange
+        var tenantA = new Tenant(
+            "Tenant A",
+            $"tenant-a-{Guid.NewGuid():N}");
+
+        var tenantB = new Tenant(
+            "Tenant B",
+            $"tenant-b-{Guid.NewGuid():N}");
+
+        // API client operates as Tenant B.
+        using var factory = new CustomWebApplicationFactory(tenantB.Id);
+        using var client = factory.CreateClient();
+
+        var tenantACustomer = new Customer(
+            tenantA.Id,
+            "Tenant A Customer",
+            "customer@tenant-a.de");
+
+        var tenantBCustomer = new Customer(
+            tenantB.Id,
+            "Tenant B Customer",
+            "customer@tenant-b.de");
+
+        await SeedTenantAsync(factory, tenantA);
+        await SeedTenantAsync(factory, tenantB);
+
+        // Seed Tenant A's customer using Tenant A's context.
+        using (var seedContext = factory.CreateDbContextForTenant(tenantA.Id))
+        {
+            seedContext.Customers.Add(tenantACustomer);
+            await seedContext.SaveChangesAsync();
+        }
+
+        await SeedCustomerAsync(factory, tenantBCustomer);
+
+        // Act: Tenant B lists customers.
+        var response = await client.GetAsync(
+            "/api/customers?page=1&pageSize=10");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var responseBody = await response.Content.ReadAsStringAsync();
+
+        Assert.Contains("customer@tenant-b.de", responseBody);
+        Assert.DoesNotContain("customer@tenant-a.de", responseBody);
+    }
+
     private static async Task SeedTenantAsync(
         CustomWebApplicationFactory factory,
         Tenant tenant)

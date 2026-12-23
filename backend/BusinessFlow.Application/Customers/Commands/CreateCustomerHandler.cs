@@ -16,7 +16,7 @@ public sealed class CreateCustomerHandler(
         if (!tenantContext.TenantId.HasValue ||
             tenantContext.TenantId.Value == Guid.Empty)
         {
-            throw new InvalidOperationException(
+            throw new TenantAuthorizationException(
                 "A valid tenant context is required to create a customer.");
         }
 
