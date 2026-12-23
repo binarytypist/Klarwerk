@@ -62,7 +62,7 @@ public class CreateCustomerHandlerTests
             "contact@acme.de");
 
         // Act
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+        var exception = await Assert.ThrowsAsync<TenantAuthorizationException>(
             () => handler.HandleAsync(command));
 
         // Assert
@@ -85,7 +85,7 @@ public class CreateCustomerHandlerTests
             "contact@acme.de");
 
         // Act
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+        var exception = await Assert.ThrowsAsync<TenantAuthorizationException>(
             () => handler.HandleAsync(command));
 
         // Assert

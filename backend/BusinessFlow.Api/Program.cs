@@ -5,8 +5,12 @@ using BusinessFlow.Application.Abstractions;
 using BusinessFlow.Application.Customers.Commands;
 using BusinessFlow.Infrastructure;
 using BusinessFlow.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -15,13 +19,132 @@ var builder = WebApplication.CreateBuilder(args);
 // Service registration
 // --------------------------------------------------
 
-builder.Services.AddOpenApi();
+
+var keycloakAuthority = builder.Configuration["Keycloak:Authority"]
+    ?? throw new InvalidOperationException(
+        "Configuration value 'Keycloak:Authority' was not found.");
+
+builder.Services.AddOpenApi(options =>
+{
+    // Register the Bearer JWT security scheme.
+    options.AddDocumentTransformer((document, context, cancellationToken) =>
+    {
+        document.Components ??= new OpenApiComponents();
+
+        document.Components.SecuritySchemes ??=
+            new Dictionary<string, IOpenApiSecurityScheme>();
+
+        document.Components.SecuritySchemes["Bearer"] =
+            new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                BearerFormat = "JWT",
+                Description = "Enter your Keycloak access token."
+            };
+
+        // OAuth2 authorization code flow, so Scalar's Authorize button
+        // can sign in through Keycloak like Swagger does.
+        document.Components.SecuritySchemes["Keycloak"] =
+            new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.OAuth2,
+                Description = "Sign in with your Keycloak account.",
+                Flows = new OpenApiOAuthFlows
+                {
+                    AuthorizationCode = new OpenApiOAuthFlow
+                    {
+                        AuthorizationUrl = new Uri(
+                            $"{keycloakAuthority}/protocol/openid-connect/auth"),
+                        TokenUrl = new Uri(
+                            $"{keycloakAuthority}/protocol/openid-connect/token"),
+                        Scopes = new Dictionary<string, string>()
+                    }
+                }
+            };
+
+        return Task.CompletedTask;
+    });
+
+    // Mark only protected endpoints as requiring authentication.
+    options.AddOperationTransformer((operation, context, cancellationToken) =>
+    {
+        var requiresAuthorization =
+            context.Description.ActionDescriptor.EndpointMetadata
+                .OfType<IAuthorizeData>()
+                .Any();
+
+        if (requiresAuthorization)
+        {
+            operation.Security ??= [];
+
+            // Each requirement is an alternative: paste a Bearer token
+            // manually, or authorize through the Keycloak login flow.
+            operation.Security.Add(new OpenApiSecurityRequirement
+            {
+                [new OpenApiSecuritySchemeReference(
+                    "Bearer",
+                    context.Document)] = []
+            });
+
+            operation.Security.Add(new OpenApiSecurityRequirement
+            {
+                [new OpenApiSecuritySchemeReference(
+                    "Keycloak",
+                    context.Document)] = []
+            });
+        }
+
+        return Task.CompletedTask;
+    });
+});
+
 builder.Services.AddHttpContextAccessor();
 
-// Register tenant context.
+// --------------------------------------------------
+// Keycloak JWT authentication
+// --------------------------------------------------
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.Authority = keycloakAuthority;
+
+        options.Audience = builder.Configuration["Keycloak:Audience"]
+            ?? throw new InvalidOperationException(
+                "Configuration value 'Keycloak:Audience' was not found.");
+
+        // Production must use HTTPS metadata; disabled only for local dev.
+        options.RequireHttpsMetadata = builder.Configuration.GetValue(
+            "Keycloak:RequireHttpsMetadata", true);
+
+        // Preserve original Keycloak claim names, including tenant_id.
+        options.MapInboundClaims = false;
+
+        // Issuer and signing keys are resolved from the Authority metadata.
+        options.TokenValidationParameters =
+            new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidateAudience = true,
+                ValidateLifetime = true,
+                ValidateIssuerSigningKey = true
+            };
+    });
+
+builder.Services.AddAuthorization();
+
+// --------------------------------------------------
+// Tenant context
+// --------------------------------------------------
+
 builder.Services.AddScoped<ITenantContext, TenantContext>();
 
-// Register PostgreSQL database context.
+// --------------------------------------------------
+// Database registration
+// --------------------------------------------------
+
 var connectionString = builder.Configuration
     .GetConnectionString("BusinessFlowDatabase")
     ?? throw new InvalidOperationException(
@@ -30,7 +153,10 @@ var connectionString = builder.Configuration
 builder.Services.AddDbContext<BusinessFlowDbContext>(options =>
     options.UseNpgsql(connectionString));
 
-// Register Application and Infrastructure services.
+// --------------------------------------------------
+// Application and Infrastructure
+// --------------------------------------------------
+
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure();
 
@@ -58,8 +184,13 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+// Authentication must run before authorization.
+app.UseAuthentication();
+app.UseAuthorization();
+
 // --------------------------------------------------
-// Database health check
+// Database health check (public)
+// GET /health/database
 // --------------------------------------------------
 
 app.MapGet("/health/database", async (
@@ -104,7 +235,7 @@ app.MapPost("/api/customers", async (
                 email = command.Email
             });
     }
-    catch (InvalidOperationException exception)
+    catch (TenantAuthorizationException exception)
     {
         return Results.Problem(
             title: "Customer creation failed",
@@ -118,8 +249,8 @@ app.MapPost("/api/customers", async (
             message = exception.Message
         });
     }
-});
-
+})
+.RequireAuthorization();
 
 // --------------------------------------------------
 // Update customer endpoint
@@ -155,7 +286,7 @@ app.MapPut("/api/customers/{id:guid}", async (
             message = "Customer was not found."
         });
     }
-    catch (InvalidOperationException exception)
+    catch (TenantAuthorizationException exception)
     {
         return Results.Problem(
             title: "Customer update failed",
@@ -169,18 +300,20 @@ app.MapPut("/api/customers/{id:guid}", async (
             message = exception.Message
         });
     }
-});
+})
+.RequireAuthorization();
+
 // --------------------------------------------------
 // List customers endpoint
 // GET /api/customers?page=1&pageSize=10
 // --------------------------------------------------
 
 app.MapGet("/api/customers", async (
-    int page,
-    int pageSize,
     ICustomerRepository customerRepository,
     ITenantContext tenantContext,
-    CancellationToken cancellationToken) =>
+    CancellationToken cancellationToken,
+    int page = 1,
+    int pageSize = 10) =>
 {
     if (!tenantContext.TenantId.HasValue ||
         tenantContext.TenantId.Value == Guid.Empty)
@@ -218,7 +351,8 @@ app.MapGet("/api/customers", async (
         pageSize,
         customers = response
     });
-});
+})
+.RequireAuthorization();
 
 // --------------------------------------------------
 // Run application

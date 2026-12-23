@@ -17,7 +17,7 @@ public sealed class UpdateCustomerHandler(
 
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            throw new InvalidOperationException(
+            throw new TenantAuthorizationException(
                 "A valid tenant context is required to update a customer.");
         }
 

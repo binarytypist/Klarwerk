@@ -111,7 +111,7 @@ public class BusinessFlowDbContext(
         {
             if (!CurrentTenantId.HasValue)
             {
-                throw new InvalidOperationException(
+                throw new TenantAuthorizationException(
                     "A valid tenant context is required to modify customers.");
             }
 
@@ -120,7 +120,7 @@ public class BusinessFlowDbContext(
 
             if (tenantIdProperty.CurrentValue != CurrentTenantId.Value)
             {
-                throw new InvalidOperationException(
+                throw new TenantAuthorizationException(
                     "You cannot modify a customer belonging to another tenant.");
             }
 
