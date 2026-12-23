@@ -1,0 +1,46 @@
+
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+
+reviews:
+  profile: assertive
+
+  request_changes_workflow: true
+
+  high_level_summary: true
+
+  review_status: true
+
+  poem: false
+
+  path_instructions:
+    - path: "backend/**"
+      instructions: |
+        Review this ASP.NET Core and C# application.
+        Follow Clean Architecture boundaries.
+        Check dependency injection, async/await,
+        cancellation tokens, EF Core performance,
+        exception handling and API design.
+
+    - path: "backend/**/Persistence/**"
+      instructions: |
+        Pay special attention to multi-tenant isolation.
+        Verify that tenant query filters cannot be bypassed.
+        Check database constraints and transaction safety.
+
+    - path: "backend/**/Services/**"
+      instructions: |
+        Review JWT authentication and tenant claim extraction.
+        Check token validation, issuer, audience,
+        expiration and authorization.
+
+    - path: "**/*Tests*/**"
+      instructions: |
+        Check Arrange Act Assert.
+        Verify positive and negative test cases.
+        Check cross-tenant access and authorization tests.
+
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - "^main$"
